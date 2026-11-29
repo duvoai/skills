@@ -8,9 +8,9 @@ description: >
   settles work on a Queue, reaches a Connection, reads Policy values or
   attached files, what `duvo.execution` holds, which errors the SDK raises, or
   wants a snippet for a code step. Reads and edits the step's files directly
-  with listCodeStepFiles, getCodeStepFile, uploadCodeStepFile and
-  updateRevision on a draft, and grounds every answer in the SDK surface that
-  ships into the sandbox.
+  with getCodeStepFile, uploadCodeStepFile and updateRevision, which saves to
+  the step's draft, and grounds every answer in the SDK surface that ships
+  into the sandbox.
 license: MIT
 metadata:
   author: duvoai
@@ -76,29 +76,28 @@ Both tools are read-only and describe one Build. They are not available where co
 ## Changing the program
 
 Answering a question is free. **Changing the program is a save**, and you make
-it yourself: read the step's files, write the new content, and save it to a
-draft revision. This is the same for a single-file program and a multi-file
-one, and for adding a file to a step that had one. Follow
-`references/editing.md` step by step; it names the tools:
+it yourself. Follow `references/editing.md`; in short:
 
-- `listCodeStepFiles` and `getCodeStepFile` read the program, file by file. A
-  single-file program reads as one file, `main.py`.
-- `uploadCodeStepFile` stores a file's new content and returns its manifest
-  entry. Uploading alone changes nothing.
-- `updateRevision` saves the new config to the draft. Pass the `config_hash`
-  of your read as `expected_config_hash`, so a change someone saved in between
-  (the builder, another chat) refuses your save instead of being overwritten,
-  and `require_draft: true`, so it never lands on a revision that went live.
+1. `listAgentRevisions` with `status: "live"` and `config: "full"` gives the
+   program and its `config_hash`: `source.code` for a single-file step, a manifest of files
+   for a multi-file one. `getCodeStepFile` reads a file you change.
+2. `uploadCodeStepFile` stores a changed file and returns its manifest entry.
+   Uploading alone changes nothing.
+3. `updateRevision` on the revision you read, with the new config,
+   `expected_config_hash` and `require_draft: true`. The server saves it to
+   the step's draft, creating the draft when there is none, and refuses with
+   the draft's id when the draft holds changes your read lacks.
 
-`getRevision` shows a multi-file program as a manifest of digests, not as
-source: that is expected, and the file tools above read the source. Never tell
-the user a code step's files cannot be loaded or edited before you have tried
-them.
+You do not need to find the draft, list the step's files or look up its
+Automation first. `getRevision` shows a multi-file program as a manifest of
+digests, not as source: that is expected, and `getCodeStepFile` reads the
+source. Never tell the user a code step's files cannot be loaded or edited
+before you have tried them.
 
-Do not use `generateRevision` for a code step. Show the user the changed lines
-after the save. The draft is the review: triggers and Runs started outside the
-builder keep using the live revision until it is made live, which needs the
-user's explicit go. To try the draft first, the user runs it in the builder.
+Do not use `generateRevision` for a code step. After the save, show the user
+the changed lines and say it is saved to the step's draft and not live yet.
+The user makes it live with `Make active` on the step's page, or asks you to;
+`references/editing.md` says how, and when you must not promote it yourself.
 
 ## Boundaries
 

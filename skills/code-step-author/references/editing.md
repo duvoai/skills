@@ -1,159 +1,120 @@
 # Edit a code step's program
 
-You change a code step's program yourself: read its files, write the new
-content, and save it to a draft revision. This works the same for a
-single-file program (one file, `main.py`) and a multi-file one. Do not send a
-code step to `generateRevision`.
+You change a code step's program yourself: read it, write the new content, and
+save it. The save lands on the step's draft, so nothing that runs changes. This
+works the same for a single-file program (one file, `main.py`) and a
+multi-file one. Do not send a code step to `generateRevision`.
 
-The tools: `listAgentRevisions`, `getRevision`, `listCodeStepFiles`,
-`getCodeStepFile`, `uploadCodeStepFile` and `updateRevision`, with
-`createRevision` when the step has no draft. Most Duvo tools load on demand; find
-these by name with tool search when they are not loaded yet.
+The tools: `getAgent` or `listAgents`, `listAgentRevisions`, `getRevision`,
+`getCodeStepFile`, `uploadCodeStepFile` and `updateRevision`, and for going
+live `getAutomation` and `promoteRevision`. Most Duvo tools load on demand; find these by name with tool
+search when they are not loaded yet.
+
+A simple change takes three calls for a single-file step (the step's name,
+read, save) and five for one file of a multi-file step (the step's name, read,
+read the file, upload, save). Do not
+look up the Automation, list the step's files, or find the draft first: the
+save does that.
 
 ## 1. Agree on the change
 
 A request for advice is not a request to save. A clear request to change the
 step ("make it skip invoices under 100 EUR") is the yes: the save lands in a
-draft, which changes nothing that runs, so save it without asking again. Say in
-one or two sentences what the change does and which files it touches. Ask
-first, the way your host confirms a revision save, when the change is
-ambiguous, would go beyond what the user asked for, or applies a Policy
-answer. In Ask Duvo that is the question card the chat's editing rules
-describe. Section 2 names the cases where you still ask which draft to edit.
+draft, which changes nothing that runs, so save it without asking again. When
+the user gave no value for something the change needs, pick a sensible one and
+say which. Ask first, the way your host confirms a revision save, only when
+the change is ambiguous, would go beyond what the user asked for, or applies a
+Policy answer. In Ask Duvo that is the question card the chat's editing rules
+describe.
 
-## 2. Find the revision to edit
+## 2. Read the step
 
-Save only to a draft revision. A save to the live revision changes what runs on
-the next Case. `require_draft: true` on every save (section 5) makes sure it
-cannot.
+The step is the one the user names. When the user names a step you have no
+id for, find it by its name in `listAgents` (`config: "light"`), and ask only
+when several match. When they name none, it is the step open on their page:
+the chat gives you the page's path (a `Viewing:` line, or the page the user is
+on), and a path that ends in `/agents/{id}` names it, so take that id and do
+not search. Words such as "the lib" or "the helper" name a file of its
+program.
 
-On a team with automation revisions, an edit lands in an Automation draft
-revision. When the user has one open or names one, pass its id as
-`selected_automation_revision_id` on every `updateRevision` and
-`createRevision`, retries included; without it the edit goes to the
-Automation's open draft: the active revision's draft, or, on an Automation
-that has never been made active, its existing draft. Do not invent the id.
+Take the step's name from the Agent: `getAgent`, or the `listAgents` row you
+found it by. You name and link the step by it, and an `Activate` card must
+quote it. A revision's `name` is the draft's name, not the step's.
 
-1. **Find the draft through the live revision.** `listAgentRevisions` for the
-   step with `status: "live"`, then `getRevision` on it. Do not build your
-   change yet: the draft can hold files and changes the live revision does
-   not. Send `updateRevision` to the live revision with its `config` exactly as
-   you read it, `expected_config_hash` set to its `config_hash`, and
-   `require_draft: true`. This save changes no content. What it does tells
-   you which revision to edit:
-   - **It saves.** The team has automation revisions. The server never saves
-     to the live revision: it sent the save to this step's draft in the
-     selected Automation revision, or in the active revision's draft when none
-     is selected, and forked that draft from the live revision when the step
-     had none there. The revision id the save returns is the one to edit.
-   - **409 `revision_config_changed`.** The step's draft already holds other
-     changes. Nothing was saved. The refusal's `build_id` is the revision to
-     edit.
-   - **409 `revision_not_draft`.** The team saves to the step's own draft.
-     Nothing was saved. Go on with 2.
-   - **Any other refusal:** handle it as section 5 says.
-2. **Without automation revisions, or with no live revision** (a step that
-   has never been made live, such as one in an Automation that has never been
-   made active, or one added in an Automation draft): `listAgentRevisions` for
-   the step, and take the draft (`status: "draft"`). With several drafts, take
-   the one the user named or has open; otherwise the most recent one. If the step has neither a
-   live revision nor a draft, tell the user and stop. With no draft but a live
-   revision, create one from the live revision with `createRevision`, passing `source_build_id` (the
-   live revision's id) and the config you read from it with `getRevision`.
-   On a team with automation revisions, when the step has no live revision,
-   the draft you took may be left over from a discarded Automation draft. Any
-   save to it adds the step, with its old program, to an Automation draft.
-   That is the selected one (when the selected revision is the active one,
-   its draft, which the save creates if there is none); with none selected,
-   it is the Automation's open draft: the active revision's draft, which the
-   save creates if there is none, or, on an Automation that has never been
-   made active, its existing draft. When the save would create the active
-   revision's draft but the Automation already has an open draft based on an
-   older revision, it is refused with a conflict and writes nothing: tell
-   the user to update or discard that draft in Automations, then edit again.
-   No read tells you which steps an Automation draft holds, so unless
-   the user is editing the step in that Automation draft right now, ask them
-   whether the step is part of it, with or without a selected Automation
-   revision, and go on only on a clear yes. On a team without automation
-   revisions, a save goes into the draft you took and into no Automation
-   draft. A `selected_automation_revision_id` exists only on a team with
-   automation revisions, so with one, ask about the selected draft as above.
-   With none, when you cannot tell which kind of team it is, ask one question
-   that covers both: this draft may hold an outdated version of the step, and if
-   the step's Automation uses revisions (it has an active revision or a
-   draft), the save also puts the step into its open draft, creating that
-   draft if there is none. Is this the version they want to edit, and, if the
-   Automation uses revisions, should the step be in that draft? Go on only
-   on a clear yes to both; when the user says the Automation does not use
-   revisions, a yes to the first is enough.
-   With a `selected_automation_revision_id`, the draft you took may belong to
-   another Automation revision. Once the user has said yes, the selected
-   Automation draft holds a draft of the step, and the server saves to that
-   draft rather than to the one you took: the one you took only supplies the
-   hash, so the save either changes nothing or is refused with the right
-   draft's `build_id`. Confirm the draft the same way as in step 1 above: send it its own
-   `config` unchanged, with its `config_hash` and `require_draft: true`. The
-   revision id it returns, or the `build_id` of a `revision_config_changed`
-   refusal, is the one to edit. Without a selected id, use the draft you took.
+1. `listAgentRevisions` for the step with `status: "live"`, `limit: 1` and
+   `config: "full"`. Without `config: "full"` chat gets `config: null` and no
+   program. Keep the revision's `id`, its whole `config` and its
+   `config_hash`. `config.data.source` holds
+   the program:
+   - `kind: "inline"`: one file, `main.py`, held in `source.code`.
+   - `kind: "files"`: a manifest in `source.bundle`, with `bucket` and
+     `files`, each file `{ path, sha256, sizeBytes }`, and `startCommand`, the
+     command it runs (usually `python main.py`). The manifest lists every file.
+2. For a multi-file step, `getCodeStepFile` on that revision for each file you
+   will change, and for any file you need in order to understand the change.
 
-Then read the revision to edit (section 3) and build your change on it.
+Read the live revision even when the step has a draft. The save goes to the
+draft and is refused when the draft holds changes your read lacks (step 4), so
+you never overwrite them.
 
-Take a draft from the listing only after the save to the live revision is
-refused with `revision_not_draft`, or when the step has no live revision; in
-that second case, ask and confirm as 2 says. `listAgentRevisions` does not
-know which Automation revision is selected, and it can list a draft left
-behind by an Automation draft that was discarded. When the target Automation
-draft (the selected one, or the Automation's open draft) has not changed the
-step yet, the server saves to the draft you name as it is, bringing the
-discarded change back.
+When the user names a particular draft of the step (by its name or revision
+number), find it in `listAgentRevisions` with `status: "draft"` and
+`config: "full"`, read it, and save to its id. A step can hold several drafts,
+and a save addressed to live goes to the newest. On a team with Automation
+revisions, though, the step's draft is the one in the Automation draft, and the
+server saves there instead. So check the result: if the save returns another
+id, tell the user the change went to the step's draft in the Automation draft,
+not to the one they named; if it is refused with a `build_id` that is not
+their draft, do not retry there, and tell them which draft edits go to.
 
-From then on, the revision id a save returns, or the `build_id` a
-`revision_config_changed` refusal names, is the draft to read and save, under
-the same `selected_automation_revision_id`. When it changes, read its config
-and files from scratch (section 3) before you build the change again. Never
-reuse content, a hash or a file list you read from another revision.
+Otherwise read the draft when the user asks to change the draft, or when the
+file or code they mean is not in the live program. Do not take it from
+`listAgentRevisions`: on a team with Automation revisions the listing can hold
+a build left over from a discarded Automation draft, and saving to it brings
+its old program back. Ask the server which draft a save lands on: send
+`updateRevision` to the live revision with its `config` unchanged, its
+`config_hash` and `require_draft: true`. A 409 `revision_config_changed` names
+the draft in `build_id`; read it with `getRevision` and `getCodeStepFile`. A
+success means the draft holds the live program, and the response's `build` is
+that draft.
 
-## 3. Read what is there now
+When the step has no live revision (it was never made live), read its draft
+from `listAgentRevisions` with `status: "draft"` and `config: "full"`, the one
+the user named or the newest. On a team with Automation revisions such a draft
+can be left over from a discarded Automation draft, and saving it adds the step
+to the Automation's open draft. Unless the user is editing the step in an
+Automation draft right now, ask whether it belongs there, and save only on a
+clear yes.
 
-1. `getRevision` on the revision from step 2. Keep its whole `config` and its
-   `config_hash`.
-2. `listCodeStepFiles` on the same revision. It returns a page at a time: read pages
-   until you hold `total` files before you decide a file is missing.
-3. `getCodeStepFile` (by `path`) for each file you will change, and for any
-   file you need in order to understand the change. If chat refuses a file as
-   over its character limit, do not retry it:
-   - For an inline step, `main.py` is already in hand: it is `source.code` in
-     the config you read with `getRevision`. Work from that.
-   - For a multi-file step there is no smaller read. Tell the user that file
-     is too large to edit here and to change it in the builder.
+When the page path has a `revision` query, the user has that Automation
+revision selected: pass its id as `selected_automation_revision_id` on every
+`updateRevision`, retries included. Do not invent the id.
+
+**A file too large for chat.** If chat refuses a file as over its character
+limit, do not retry it. For an inline step, `main.py` is `source.code`, already
+in hand. For a multi-file step there is no smaller read: tell the user that
+file is too large to edit here and to change it in the builder.
 
 **A result cut short is not the file.** A tool result over about 20 KB comes
 back shortened, with its middle left out: it says the output was truncated
 (`Warning: truncated output` on the harness) and names a file that holds the
-whole response. This happens to ordinary files, well below the size chat
-refuses. Never build, upload or check a file from the shortened text. The saved
-file holds the response as JSON on a single line, too long for the read tool:
-either the response itself, or a list of text blocks that carry it as a string.
-Take the content out with the shell and work from that:
+whole response. Never build, upload or check a file from the shortened text.
+The saved file holds the response as JSON on a single line, too long for the
+read tool: either the response itself, or a list of text blocks that carry it
+as a string. Take the content out with the shell and work from that:
 
 ```bash
 unwrap='if type == "array" then map(.text // empty) | join("") | fromjson else . end'
-jq -je "$unwrap | .file.content | strings" <saved file> > helpers.py                # getCodeStepFile
-jq -je "$unwrap | .build.config.data.source.code | strings" <saved file> > main.py  # getRevision, inline step
+jq -je "$unwrap | .file.content | strings" <saved file> > helpers.py                       # getCodeStepFile
+jq -je "$unwrap | .builds[0].config.data.source.code | strings" <saved file> > main.py     # listAgentRevisions, inline step
+jq -je "$unwrap | .build.config.data.source.code | strings" <saved file> > main.py         # getRevision, inline step
 ```
 
 `-j` writes the text exactly, with no added newline. `-e` with `strings` makes
 the command fail, instead of writing an empty file, when the field is not
 there: stop if it fails. Then read the written file in parts if it is long.
 
-`config.data.source` says how the program is stored:
-
-- `kind: "inline"`: one file, `main.py`, held in `source.code`.
-- `kind: "files"`: a manifest in `source.bundle`, with `bucket` and `files`,
-  each file `{ path, sha256, sizeBytes }`, and `startCommand`, the command it
-  runs (required; usually `python main.py`).
-
-## 4. Build the new config
+## 3. Build the new config
 
 Change only `config.data.source`. Keep every other field of the config you
 read exactly as it is.
@@ -165,90 +126,95 @@ read exactly as it is.
   with its `path` and the `sha256` and `sizeBytes` the upload returned. Leave
   the other entries as they are.
 - **Add a file to a multi-file step:** upload it and add its entry.
-
-There is one file store, so the `bucket` an upload returns is the bundle's
-`bucket`. If it is not, the files already in the bundle cannot be read or kept:
-stop and tell the user, and do not save.
-
 - **Add a second file to an inline step:** write the new `main.py` (start
   from `source.code` and apply the change, such as importing a helper you move
   out and deleting it from `main.py`), upload it and the new file, then
   replace the source with
   `{ kind: "files", startCommand: "python main.py", bundle: { bucket, files } }`
-  holding both entries. Every file you upload is its complete new content.
-- **Remove a file:** drop its entry. Uploading alone changes nothing; a file is
-  part of the program only once its entry is saved.
+  holding both entries.
+- **Remove a file:** drop its entry.
+
+Every file you upload is its complete new content. Uploading alone changes
+nothing; a file is part of the program only once its entry is saved. There is
+one file store, so the `bucket` an upload returns is the bundle's `bucket`. If
+it is not, the files already in the bundle cannot be read or kept: stop and
+tell the user, and do not save.
 
 Keep the entry file. A program run with `python main.py` must keep `main.py`. A
-program with its own `startCommand` must keep the file that command names;
-nothing checks that for you. A program holds at most 200 files, each up to
-128 KB, 4 MB in total.
+program with its own `startCommand` must keep the file that command names. A
+program holds at most 200 files, each up to 128 KB, 4 MB in total.
 
-## 5. Save with the read's hash
+## 4. Save
 
-Call `updateRevision` on the revision you read with the whole new `config`,
-`expected_config_hash` set to the `config_hash` you read in step 3, and
+Call `updateRevision` on the revision you read, with the whole new `config`,
+`expected_config_hash` set to the `config_hash` you read, and
 `require_draft: true`. Send no `handoverTargetIds`; a code step has none, and
 leaving them out keeps the stored ones.
 
-The hash is what keeps your save from erasing someone else's. The builder may
-be open on the same draft and autosaving, or another chat may have saved it.
+With `require_draft`, the save lands on the step's draft: the open one, or a
+new one copied from the live revision when there is none. The response's
+`build` is that draft. Keep its `id`; it is the draft you name to the user.
 
-- **409 with code `revision_config_changed`:** the revision the save landed on
-  changed after your read, or already held other changes, and nothing was
-  saved. Its message names the revision the save landed
-  on (`build_id`); use that id from now on, since rereading a different draft
-  would be refused again. Keep the same `selected_automation_revision_id`. Go
-  back to step 3: read that revision's config, file list and every file you
-  change or need, apply your change to what it holds now, upload again any
-  file whose content differs, and save with its new `config_hash`. If the
-  other change touched the same file, tell the user what changed and check the
-  change still makes sense before you save. Never retry the old config, and
-  never drop `expected_config_hash` to get past the refusal.
-- **409 with code `revision_not_draft`:** the save would have changed a
-  revision that is not a draft, so it was refused. On the first save to the
-  live revision, step 2 says what this means. Later, the draft was made live
-  after your read: go back to step 2 and start again from the live revision,
-  under the same `selected_automation_revision_id`, reading everything again.
+- **409 with code `revision_config_changed`:** the draft holds changes the
+  revision you read does not, or someone saved it after your read. Nothing was
+  saved. The refusal's `build_id` is the draft; when you saved to a draft the
+  user named and `build_id` is another one, stop instead, as step 2 says.
+  Otherwise read it (`getRevision` for its config and `config_hash`,
+  `getCodeStepFile` for each file you change or need), apply your change to what it holds now, upload again any file whose
+  content differs, and save to that `build_id` with its `config_hash`. If the
+  other change touched the same lines, tell the user what it changed and check
+  your change still makes sense before you save. Never retry the old config,
+  and never drop `expected_config_hash` to get past the refusal.
 - **409 with code `revision_generation_pending`:** a generation on the draft
   is running or waiting for review in the builder, and discarding it would
   erase your save. Tell the user to keep or discard it there first, then try
   again.
+- **409 with code `revision_not_draft`:** the draft was made live during the
+  save, or the save went to a revision that is not a draft without both the
+  config and `expected_config_hash`. Go back to step 2, read the live revision
+  again, and save with both.
 - **Any other refusal:** quote it to the user. Do not work around it.
 
-## 6. Check and show the result
+## 5. Report
 
-1. `listCodeStepFiles` on the revision the save returned: every file you meant
-   is there, and the entry file is still there.
-2. `getCodeStepFile` for each changed file: the content is what you wrote.
-   For an inline step whose `main.py` chat refuses as too large, read
-   `source.code` with `getRevision` on the saved revision instead. Compare
-   against the whole file: take a result cut short from its saved file as in
-   section 3, into a new file (such as `saved-main.py`) so the copy you edited
-   stays as it is, then `diff` the two.
-3. Show the user the changed lines of each file, not the whole program, and
-   name the step and the draft revision.
+The save response holds the saved config. Check that its `source` holds the
+code or the file entries (with the upload's `sha256`) you sent; there is no
+need to read the files back. Then tell the user, briefly:
 
-Do not start a Run to test the draft: `startRun` runs the live revision, not
-the draft. If the user wants to try the change first, tell them to open the
-draft in the builder and run it there: a Run started with the draft selected
-runs the draft.
+- what changed, with only the changed lines of each file, not the whole
+  program;
+- that it is saved to the draft of the step, named and linked, and is not
+  live yet;
+- the value you picked, when the user gave none.
 
-## 7. Going live is the user's call
+Do not start a Run to test the draft: `startRun` runs the live revision. If the
+user wants to try the change first, they run the draft from the step's page.
 
-The draft is the review. Triggers and Runs started outside the builder
-keep using the live revision until the draft is made live; only a Run
-the user starts in the builder with the draft selected runs it. Say "saved to
-a draft; it is not live yet".
+## 6. Going live
 
-- **The step is in an Automation with revisions** (the save landed on the
-  Automation's draft): the user makes that draft active on the Automation's
-  page, together with everything else in it. Tell them so; do not call
-  `promoteRevision` for it.
-- **Otherwise:** make it live with `promoteRevision` only after the user asks
-  for it and confirms it the way your host's rules for an activation say. In
-  Ask Duvo that is the `Activate` question card: it quotes the step's name and
-  the revision's name exactly as they are named, offers `Activate` and
-  `Keep as draft`, and carries `activate:<revision id>` where the chat's rules
-  put it (the card's `metadata.source` in the classic chat, the question's
-  `id` with `askUserQuestions`). Promote only after the user picks `Activate`.
+Going live is the user's call: they press `Make active` on the step's page, or
+ask you to. Say that in one sentence. Do not work out which kind of team it is
+just to say it.
+
+When the user asks you to make it live, first check whether the step's
+Automation uses revisions: a step with an `automation_id` whose `getAutomation`
+shows `has_draft: true` after your save is in an Automation draft revision.
+`has_draft` is always false on an Automation without revisions.
+
+- **In an Automation draft revision:** do not call `promoteRevision`. It would
+  make only this step live and leave the Automation's draft on an outdated
+  base, which refuses the next edit until the user discards it. The user makes
+  the draft active with `Make active` on the step's or the Automation's page,
+  and that makes everything in the draft live with it. Say so.
+- **Otherwise:** confirm it the way your host's rules for an activation say,
+  then call `promoteRevision` on the draft. In Ask Duvo that is the `Activate`
+  question card, which the platform requires even when the user has already
+  asked: show it at once, with no prose question before it. It quotes the
+  step's name and the draft's name exactly as they are named, offers
+  `Activate` and `Keep as draft`, and carries `activate:<draft id>` where the
+  chat's rules put it (the card's `metadata.source` in the classic chat, the
+  question's `id` with `askUserQuestions`). The step's name is the Agent's
+  `name` (`getAgent`); a revision's `name` is the draft's, not the step's. The
+  draft's name is its `revision_name`, or its `name` when it has none. A card
+  that names either wrongly is refused. Promote only after the user picks
+  `Activate`.

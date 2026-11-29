@@ -75,7 +75,7 @@ A refusal that says "This team's plan doesn't include …" is a plan limit. Say 
 
 ## 10. Changing it safely
 
-- To read or change a code step's program, single-file or multi-file, follow the `code-step-author` skill's `references/editing.md` (`duvo://skills/code-step-author/references/editing.md`): read the files with `listCodeStepFiles` and `getCodeStepFile`, upload the changed ones with `uploadCodeStepFile`, and save a draft with `updateRevision`, passing the `config_hash` you read as `expected_config_hash` and `require_draft: true`, so a change saved in between is not overwritten. Going live follows that file's section 7.
+- To read or change a code step's program, single-file or multi-file, follow the `code-step-author` skill's `references/editing.md` (`duvo://skills/code-step-author/references/editing.md`): read the live revision with `listAgentRevisions` (`config: "full"`) and the files you change with `getCodeStepFile`, upload the changed ones with `uploadCodeStepFile`, and save with `updateRevision`, passing the `config_hash` you read as `expected_config_hash` and `require_draft: true`: the save lands on the step's draft, and a change saved in between is not overwritten. Going live follows that file's "Going live" section.
 - On a team with revisions, one revision is live and a draft may hold changes that are not; `getAutomationReadiness` reports both. A change in a draft does nothing until the draft is made live.
 - Turning a Trigger or Schedule off stops only the work it starts. A Queue's Case trigger hands its Cases to an Agent: with it off, new Cases wait on the Queue. Say which one, and confirm before turning it off.
 - If no tool answers a question about the Automation after you have read it, say what you could not find and stop.
