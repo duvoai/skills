@@ -14,7 +14,7 @@ A simple change takes three calls for a single-file step (the step's name,
 read, save) and five for one file of a multi-file step (the step's name, read,
 read the file, upload, save). Do not
 look up the Automation, list the step's files, or find the draft first: the
-save does that.
+save does that. The exception is a draft the user names (step 2).
 
 ## 1. Agree on the change
 
@@ -58,29 +58,43 @@ draft and is refused when the draft holds changes your read lacks (step 4), so
 you never overwrite them.
 
 When the user names a particular draft of the step (by its name or revision
-number), find it in `listAgentRevisions` with `status: "draft"` and
-`config: "full"`, read it, and save to its id. A step can hold several drafts,
-and a save addressed to live goes to the newest. On a team with Automation
-revisions, though, the step's draft is the one in the Automation draft, and the
-server saves there instead. So check the result: if the save returns another
-id, tell the user the change went to the step's draft in the Automation draft,
-not to the one they named; if it is refused with a `build_id` that is not
-their draft, do not retry there, and tell them which draft edits go to.
+number), first check whether the step's Automation uses revisions: the step
+has an `automation_id` and `getAutomation` shows `has_draft: true` or a
+`live_revision_number`. Both are empty on an Automation without revisions.
+
+- **No Automation, or one without revisions:** find the draft in
+  `listAgentRevisions` with `status: "draft"` and `config: "full"`, read it,
+  and save to its id. A step can hold several drafts, and a save addressed to
+  live goes to the newest. If the save returns another id, or is refused with
+  a `build_id` that is not their draft, do not retry: tell the user.
+- **An Automation with revisions:** do not save to the named draft. When the
+  Automation draft (the one selected on the page, or the open one) already
+  holds a draft of the step, a save goes to that draft whichever draft it
+  addresses, and no tool shows which draft that is before a save. Tell the
+  user that on this Automation changes go to the step's draft in the
+  Automation draft, which may not be the one they named, and ask whether to
+  make the change there. Save only on a clear yes, and then edit as for a
+  request that names no draft: read the live revision and save to it. When
+  the step has no live revision, read its newest draft instead, not the one
+  they named.
 
 Otherwise read the draft when the user asks to change the draft, or when the
 file or code they mean is not in the live program. Do not take it from
 `listAgentRevisions`: on a team with Automation revisions the listing can hold
 a build left over from a discarded Automation draft, and saving to it brings
 its old program back. Ask the server which draft a save lands on: send
-`updateRevision` to the live revision with its `config` unchanged, its
-`config_hash` and `require_draft: true`. A 409 `revision_config_changed` names
+`updateRevision` to the live revision with its `config` unchanged,
+`expected_config_hash` set to its `config_hash`, and `require_draft: true`.
+Never send it without `expected_config_hash`: the save would then replace the
+draft with the live program instead of being refused. A 409 `revision_config_changed` names
 the draft in `build_id`; read it with `getRevision` and `getCodeStepFile`. A
 success means the draft holds the live program, and the response's `build` is
 that draft.
 
 When the step has no live revision (it was never made live), read its draft
-from `listAgentRevisions` with `status: "draft"` and `config: "full"`, the one
-the user named or the newest. On a team with Automation revisions such a draft
+from `listAgentRevisions` with `status: "draft"` and `config: "full"`: the
+newest, or the one the user named when the Automation has no revisions (as
+above). On a team with Automation revisions such a draft
 can be left over from a discarded Automation draft, and saving it adds the step
 to the Automation's open draft. Unless the user is editing the step in an
 Automation draft right now, ask whether it belongs there, and save only on a
@@ -158,7 +172,7 @@ new one copied from the live revision when there is none. The response's
 - **409 with code `revision_config_changed`:** the draft holds changes the
   revision you read does not, or someone saved it after your read. Nothing was
   saved. The refusal's `build_id` is the draft; when you saved to a draft the
-  user named and `build_id` is another one, stop instead, as step 2 says.
+  user named and `build_id` is another one, stop instead and tell the user.
   Otherwise read it (`getRevision` for its config and `config_hash`,
   `getCodeStepFile` for each file you change or need), apply your change to what it holds now, upload again any file whose
   content differs, and save to that `build_id` with its `config_hash`. If the
@@ -197,16 +211,42 @@ ask you to. Say that in one sentence. Do not work out which kind of team it is
 just to say it.
 
 When the user asks you to make it live, first check whether the step's
-Automation uses revisions: a step with an `automation_id` whose `getAutomation`
-shows `has_draft: true` after your save is in an Automation draft revision.
-`has_draft` is always false on an Automation without revisions.
+Automation uses revisions, as step 2 does: the step has an `automation_id` and
+`getAutomation` shows `has_draft: true` or a `live_revision_number`.
+`has_draft: true` alone does not show that this step's draft is in the
+Automation draft: the open Automation draft can hold another draft of the step,
+or none.
 
-- **In an Automation draft revision:** do not call `promoteRevision`. It would
-  make only this step live and leave the Automation's draft on an outdated
-  base, which refuses the next edit until the user discards it. The user makes
-  the draft active with `Make active` on the step's or the Automation's page,
-  and that makes everything in the draft live with it. Say so.
-- **Otherwise:** confirm it the way your host's rules for an activation say,
+Then check whether the draft is live already: `listAgentRevisions` with
+`status: "live"` and `limit: 1`. If its `id` is the draft's, activating an
+Automation draft made it live: say so, and stop.
+
+- **You saved this draft in this conversation, on an Automation with
+  revisions:** the save put it in the Automation draft, since every save there
+  lands in it. Do not call `promoteRevision`. It would make only this step
+  live and leave the Automation's draft on an outdated base, which refuses the
+  next edit until the user discards it. The user makes the draft active with
+  `Make active` on the step's or the Automation's page, and that makes
+  everything in the draft live with it. Say so, and ask them to check the
+  change is still in the step there before they press it: someone can
+  replace the Automation draft after your save. If `getAutomation` now shows
+  `has_draft: false`, or the user says they discarded that Automation draft,
+  that draft is gone but the step's draft is not: say so. If `getAutomation`
+  shows `has_draft: true`, another Automation draft is open: do not call
+  `promoteRevision`, and offer to make the change again so it lands there.
+  Only when it shows `has_draft: false`, offer either to make the step's draft
+  live on its own (the `Activate` card and `promoteRevision`, as under
+  **Otherwise**) or to make the change again; after the user picks
+  `Activate`, check `getAutomation` once more and promote only if it still
+  shows `has_draft: false`.
+- **A draft you did not save, on an Automation with revisions and
+  `has_draft: true`:** you cannot tell whether the open Automation draft holds
+  it. Do not call `promoteRevision` either: it would leave that Automation
+  draft on an outdated base. Tell the user to open the step in the Automation
+  draft and check the change is there before they press `Make active`, and
+  offer to make the change again so it lands there.
+- **Otherwise** (no Automation, one without revisions, or one with revisions
+  and no open draft): confirm it the way your host's rules for an activation say,
   then call `promoteRevision` on the draft. In Ask Duvo that is the `Activate`
   question card, which the platform requires even when the user has already
   asked: show it at once, with no prose question before it. It quotes the
