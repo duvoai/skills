@@ -80,7 +80,7 @@ stop or refresh the separate Pulse agent:
 - `pulse create`, `pulse send-message` — 403 "Use the inline Pulse artifact
   tools to create or iterate this dashboard".
 - `pulse answer`, `pulse stop`, `pulse refresh` — 403 "Ask Duvo edits this
-  dashboard in the chat: use prepare_pulse_workspace and save_pulse_dashboard".
+  dashboard in the chat: use preparePulseWorkspace and savePulseDashboard".
 
 ## Automations
 
