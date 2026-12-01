@@ -4,7 +4,9 @@ A code step is deterministic Python the platform invokes: case in, patch out.
 There is no model at run time. The `duvo` package is how the program reaches
 Duvo's tools; it is a client, not an API — which Connection, whose
 credentials and what is allowed are all decided behind the relay, so no
-credential is ever in the sandbox.
+Connection credential is ever in the sandbox. Secrets attached to the step are
+the one exception, by design: they are environment variables (see Secrets
+below).
 
 ```python
 import duvo  # or: from duvo import duvo
@@ -89,6 +91,30 @@ through `duvo.call_tool(...)`.
 
 Only Connections attached to the step resolve. Every Connection the program
 calls must be in the `mcpServers` you return.
+
+## Secrets — read from the environment
+
+For an API no Connection covers, attach a Secret to the step and read its keys
+from the environment. Each key of the Secret is one environment variable.
+
+```python
+import os
+
+api_key = os.environ.get("ERP_API_KEY")
+if not api_key:
+    raise SystemExit("The ERP Secret is not attached to this step")
+```
+
+- Fail early with a message naming the Secret, so a missing attachment does
+  not surface later as a confusing auth error.
+- Never print or log a value. The Run timeline masks values of 8 or more
+  characters, but only within one output chunk: a value split across two
+  chunks (a cut every 64 KB or every second) shows in two halves.
+- The platform keeps its own variables: a Secret key named `PATH`, `HOME`,
+  `LANG`, `VIRTUAL_ENV`, `PWD`, `IFS`, `PPID` or `OPTIND`, or starting with
+  `DUVO_`, `LD_` or `PYTHON` and a letter (`PYTHONPATH`, `PYTHONHOME`), is not
+  passed to the program. `PYTHON_API_KEY` is.
+- A Team Run gets only the team's shared Secrets, never a person's own.
 
 ## Calls constrained to an expected HTTPS origin
 

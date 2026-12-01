@@ -44,7 +44,7 @@ Answer from the reference, in the user's terms:
 
 - **Quote the real call**, with its keyword arguments. `duvo.claim_case(queue_id=...)`, not "claim the case".
 - **Keep snippets to the few lines that answer the question.** The user has their program on screen; a whole rewritten file buries the one line they asked about.
-- **Name the boundary when it explains the answer.** No Connection credential is in the sandbox; only the Connections attached to the step resolve; only the Python standard library and `duvo` are installed. Most "why can't I just…" questions are one of these three.
+- **Name the boundary when it explains the answer.** No Connection credential is in the sandbox, though Secrets attached to the step are environment variables; only the Connections attached to the step resolve; only the Python standard library and `duvo` are installed. Most "why can't I just…" questions are one of these three.
 - **Settle every case the program claims.** A claimed case left unsettled blocks the queue, and it is the single most common correctness bug in an authored step.
 
 ## Which Connections and tools this revision actually has
