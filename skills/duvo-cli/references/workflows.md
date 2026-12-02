@@ -795,8 +795,15 @@ For a failed Run, use its recorded `build_id` instead of the current live Build.
 
 ## 14. Invite people to a Clarity interview
 
-When the user asks to invite several people to interview about one process,
-collect the intended recipients and send them together:
+When the user asks to invite one or more people to **multiple Process Landscape
+processes**, use `batchAddClarityLandscapeNodePeople` (with the organization ID
+and target landscape `nodeIds`) instead of calling single-process invites in a
+loop. Each invitee receives **one combined email per team** listing all newly
+assigned processes, with no cap on the number of nodes or people.
+
+When the user asks to invite several people to interview about **one process**
+(or needs a custom `--message` or calendar schedule), collect the intended
+recipients and send them together:
 
 ```bash
 duvo clarity interview-invites send <process-id> \

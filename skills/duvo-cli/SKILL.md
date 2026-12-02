@@ -267,11 +267,7 @@ agent memory. Commands, answer types, value shapes, `--fill-mode` and
 
 ## Invite people to a Clarity interview
 
-Prefer `duvo clarity interview-invites send <process-id>` with repeated `--invitee`
-flags for multiple interview recipients: at most 25 unique recipients per batch.
-`invite bulk` is team-only; use `invite create` for `--no-interview` or `--process-role`.
-Read [the interview invitation workflow](references/workflows.md#14-invite-people-to-a-clarity-interview)
-for recipient selection and delivery handling; avoid one-by-one loops.
+For **multiple Process Landscape processes**, use `batchAddClarityLandscapeNodePeople` (uncapped; sends **one combined email per team**). For a **single process** (or custom `--message`/schedule), use `duvo clarity interview-invites send <process-id>` with repeated `--invitee` flags (at most 25 unique recipients); `invite bulk` is team-only and `invite create` handles `--no-interview` / `--process-role`. Read [the interview invitation workflow](references/workflows.md#14-invite-people-to-a-clarity-interview) for details; avoid one-by-one loops.
 
 ## Conventions you can rely on across commands
 
