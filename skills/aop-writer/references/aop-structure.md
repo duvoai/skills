@@ -39,7 +39,7 @@ Aim for **4–10 top-level steps**. If you need more, the Agent scope is probabl
 >    - Set a response deadline of 5 business days.
 > 6. Log the negotiation in **Google Sheets** by adding a row to the "Active Negotiations" sheet with: supplier name, proposed terms, research summary, priority, and date sent.
 > 7. If priority is "critical" or contract value exceeds $100,000: use **Human in the loop** to get approval before sending the email. If rejected, revise per the human's feedback and re-draft.
-> 8. Send the negotiation email, then call `update_case` to record the outcome ("negotiation-sent") in the case data and `complete_case` to mark the case done.
+> 8. Send the negotiation email, then record the outcome and call `complete_case` to mark the case done. On a queue with a Case schema, record it with `set_case_fields` (`$.outcome` set to `negotiation-sent`); on a queue without one, call `update_case` with the existing case data plus `outcome: negotiation-sent`.
 
 Step shape rules:
 

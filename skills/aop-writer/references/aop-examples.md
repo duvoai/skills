@@ -59,7 +59,7 @@ What makes this excellent:
 
 ## Example 2 — Queue consumer with Human-in-the-Loop
 
-The Agent is a queue consumer with the `case-queue-consumer` Connection. Each Run claims one case from the "Pending Refunds" queue and processes it end to end.
+The Agent is a queue consumer with the `case-queue-consumer` Connection. Each Run claims one case from the "Pending Refunds" queue and processes it end to end. The queue has a Case schema that declares the fields the AOP writes (`outcome`, `error`, `order_age_days`, `refund_adjustment`, `awaiting_customer_info`), so each write is a `set_case_fields` call that leaves the rest of the case untouched.
 
 ```markdown
 # GOAL
@@ -71,24 +71,24 @@ Process one refund request case end to end: validate it, approve or escalate, an
 1. Call `claim_case` to get the case data. The case carries: order ID, customer email, refund amount, reason code, and submitted-by timestamp.
 
 2. Use **Shopify** to look up the order:
-   - If the order is not found: call `update_case` to record `error: order-not-found`, then `fail_case`. Stop.
-   - If the order is older than 90 days: call `update_case` to record the age, then `fail_case` with reason "outside-return-window". Stop.
+   - If the order is not found: call `set_case_fields` to set `$.error` to `order-not-found`, then `fail_case`. Stop.
+   - If the order is older than 90 days: call `set_case_fields` to set `$.order_age_days`, then `fail_case` with reason "outside-return-window". Stop.
 
 3. Check refund eligibility:
-   - If the refund amount exceeds the original order total: cap at the order total and note the adjustment in the case data via `update_case`.
+   - If the refund amount exceeds the original order total: cap at the order total and record the adjustment by calling `set_case_fields` to set `$.refund_adjustment`.
    - If the reason code is one of (`damaged`, `wrong-item`, `not-as-described`): mark as "auto-approve" candidate.
    - Otherwise: mark as "review-required".
 
 4. If the candidate is "auto-approve" AND the (capped) refund amount is under $200:
    - Use **Stripe** to issue the refund against the order's payment method.
    - Use **Gmail** to send the customer a confirmation email with the refund amount and the original order link.
-   - Call `update_case` with `outcome: auto-approved-refunded` and `complete_case`. Stop.
+   - Call `set_case_fields` to set `$.outcome` to `auto-approved-refunded`, then `complete_case`. Stop.
 
 5. Otherwise (review-required OR amount ≥ $200):
    - Use **Human in the loop** with a summary: customer email, order ID, refund amount, reason code, and order age. Ask: "Approve refund? (yes / no / request-info)".
-   - If the human responds "yes": issue the refund via **Stripe**, send the confirmation via **Gmail**, call `update_case` with `outcome: human-approved-refunded`, then `complete_case`.
-   - If the human responds "no": use **Gmail** to send the customer a decline email referencing the human's reason note. Call `update_case` with `outcome: human-declined` and `complete_case`.
-   - If the human responds "request-info": use **Gmail** to send the customer the human's question. Call `update_case` to set `awaiting_customer_info: true` and `postpone_case` with `postpone_to: "3d"` to follow up.
+   - If the human responds "yes": issue the refund via **Stripe**, send the confirmation via **Gmail**, call `set_case_fields` to set `$.outcome` to `human-approved-refunded`, then `complete_case`.
+   - If the human responds "no": use **Gmail** to send the customer a decline email referencing the human's reason note. Call `set_case_fields` to set `$.outcome` to `human-declined`, then `complete_case`.
+   - If the human responds "request-info": use **Gmail** to send the customer the human's question. Call `set_case_fields` to set `$.awaiting_customer_info` to `true`, then `postpone_case` with `postpone_to: "3d"` to follow up.
 ```
 
 What makes this excellent:
@@ -96,13 +96,14 @@ What makes this excellent:
 - Step 1 is `claim_case` — non-negotiable for consumer AOPs.
 - Every branch reaches a terminal call (`complete_case`, `fail_case`, or `postpone_case`).
 - HITL is a first-class step with a concrete prompt, not "use your judgment".
+- Each write names the fields it sets with `set_case_fields`, so it never overwrites the rest of the case. On a queue without a Case schema the same steps use `update_case`, which replaces the whole `data`: each write sends the existing data together with the change.
 - Concrete thresholds ($200, 90 days) — no fuzzy adverbs.
 
 ---
 
 ## Example 3 — Postpone-driven reminder step
 
-Excerpt from a producer+consumer Agent in a reminder chain. The Agent claims a case from the "First Reminder" queue, waits 1 day on first pickup, then sends the reminder and advances the case to the next queue.
+Excerpt from a producer+consumer Agent in a reminder chain. The Agent claims a case from the "First Reminder" queue, waits 1 day on first pickup, then sends the reminder and advances the case to the next queue. Both queues have a Case schema that declares the fields the AOP reads and writes.
 
 ```markdown
 # GOAL
@@ -113,13 +114,13 @@ Send the first reminder for one outstanding purchase order one day after the cas
 
 1. Call `claim_case` to get the case data. The case carries: PO number, supplier name, responsible buyer email, original order date, and Slack thread URL.
 
-2. If `initial_postpone_done` is NOT present in the case data (this is the first pickup):
-   - Call `update_case` to set `initial_postpone_done: true` in the case data.
+2. If `initial_postpone_done` is not `true` in the case data (missing or `false`: this is the first pickup):
+   - Call `set_case_fields` to set `$.initial_postpone_done` to `true`.
    - Call `postpone_case` with `postpone_to: "1d"`.
    - Stop — do not continue.
 
 3. (Second pickup — `initial_postpone_done` is true.) Use **Slack** to read the original PO thread and check whether the supplier has replied since the case was opened:
-   - If a reply exists: call `update_case` with `outcome: supplier-replied-before-reminder` and `complete_case`. Stop — no reminder needed.
+   - If a reply exists: call `set_case_fields` to set `$.outcome` to `supplier-replied-before-reminder`, then `complete_case`. Stop — no reminder needed.
 
 4. Use **Gmail** to send a first-reminder email to the supplier:
    - Subject: "Reminder: PO [PO number] awaiting response".
@@ -130,9 +131,9 @@ Send the first reminder for one outstanding purchase order one day after the cas
 
 6. Call `add_cases` on the "Second Reminder" queue to enqueue this PO for follow-up:
    - `title`: "Second reminder: PO [PO number]".
-   - `data`: copy the original case data plus `first_reminder_sent_at: <now>`.
+   - `json_data`: copy the original case data plus `first_reminder_sent_at: <now>`.
 
-7. Call `update_case` with `outcome: first-reminder-sent`, then `complete_case`.
+7. Call `set_case_fields` to set `$.outcome` to `first-reminder-sent`, then `complete_case`.
 ```
 
 What makes this excellent:
@@ -147,7 +148,7 @@ What makes this excellent:
 
 ## Example 4 — Triage consumer with a handover
 
-The Agent is a queue consumer that triages inbound support cases. General questions it resolves itself; billing questions it hands to a specialist Agent. The handoff is configured by **@-mentioning the target Agent** in the handover step — that mention, not the tool name, is what makes `request_handover` work at run time. Handover and case terminality are mutually exclusive, so the handover branch ends in `request_handover` and nothing else.
+The Agent is a queue consumer that triages inbound support cases. General questions it resolves itself; billing questions it hands to a specialist Agent. The handoff is configured by **@-mentioning the target Agent** in the handover step — that mention, not the tool name, is what makes `request_handover` work at run time. Handover and case terminality are mutually exclusive, so the handover branch ends in `request_handover` and nothing else. The queue has a Case schema that declares `category`, `summary` and `outcome`.
 
 ```markdown
 # GOAL
@@ -163,12 +164,12 @@ Triage one inbound support case: answer a general question directly, or hand a b
    - Otherwise: mark as "general".
 
 3. If the request is "billing":
-   - Call `update_case` to record `category: billing` and a one-line summary of what the customer needs, so the specialist has context.
+   - Call `set_case_fields` to set `$.category` to `billing` and `$.summary` to one line on what the customer needs, so the specialist has context.
    - Hand the case to **@Billing Specialist**: call `request_handover` to that Agent. Do not also call `complete_case`, `fail_case`, or `postpone_case` — the platform passes the claimed case to the target Agent automatically.
 
 4. If the request is "general":
    - Use **Gmail** to send the customer a reply that answers their question, referencing the original subject.
-   - Call `update_case` with `outcome: answered-directly`, then `complete_case`.
+   - Call `set_case_fields` to set `$.outcome` to `answered-directly`, then `complete_case`.
 ```
 
 What makes this excellent:
@@ -176,7 +177,7 @@ What makes this excellent:
 - The handoff target is an `@Agent` mention (`@Billing Specialist`) in the handover step — the mention is what configures the handover; naming `request_handover` alone would hand off nothing.
 - The handover branch ends in `request_handover` only; the self-resolve branch ends in `complete_case`. Handover and terminality stay mutually exclusive.
 - Step 1 is `claim_case`; every branch reaches a terminal action.
-- `update_case` writes the summary the specialist needs before the handover.
+- `set_case_fields` writes the summary the specialist needs before the handover.
 
 ---
 

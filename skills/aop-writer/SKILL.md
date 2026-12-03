@@ -8,7 +8,7 @@ description: >
 license: MIT
 metadata:
   author: duvoai
-  version: "1.0.2"
+  version: "1.0.3"
   website: https://duvo.ai
   docs: https://docs.duvo.ai
 ---
@@ -51,7 +51,7 @@ A great AOP weaves these patterns into the `# STEPS` section.
 
 2. **Inline decision criteria with concrete thresholds.** Replace "use your judgment" with explicit `if … then …` rules. "If the amount exceeds $5,000, escalate." "If the supplier has had >3 late deliveries in the past year, note this as leverage."
 
-3. **Inline early returns and error handling** with `If [condition]: [action]`. Example: "If `initial_postpone_done` is NOT present in the case data: call `update_case` to set it, then call `postpone_case` with `1d`, and exit."
+3. **Inline early returns and error handling** with `If [condition]: [action]`. Example: "If `initial_postpone_done` is not `true` in the case data (missing or `false`): set it to `true` (with `set_case_fields` on a queue with a Case schema, or `update_case` with the existing data plus the flag on a queue without one), then call `postpone_case` with `1d`, and exit."
 
 4. **Human-in-the-loop checkpoints for high-stakes actions.** "If the contract value exceeds $100,000: use **Human in the loop** to get approval before sending." Make HITL a first-class step on any branch where a wrong action would be costly to reverse, not an afterthought.
 
@@ -63,9 +63,12 @@ A great AOP weaves these patterns into the `# STEPS` section.
 
 If the Agent is a producer, consumer, or producer+consumer (it has the `case-queue-producer` or `case-queue-consumer` Connection), the AOP must reference the case lifecycle tools by name in the step where they apply:
 
-- `claim_case`, `update_case`, `postpone_case`, `complete_case`, `fail_case`
-- `add_cases`, `list_cases` (producers)
+- `claim_case`, `update_case`, `set_case_fields`, `postpone_case`, `complete_case`, `fail_case` (consumers)
+- `add_cases` (producers)
+- `list_cases` (both, read-only)
 - `request_handover` (when the Agent passes the case to a different Agent — name the target as an `@Agent` mention at the handoff step, not in prose; the mention is what makes the handover work)
+
+A producer cannot change a case after `add_cases` creates it: `update_case`, `set_case_fields` and `attach_case_file` are consumer tools. On a queue with a Case schema, change a few fields with `set_case_fields` rather than rewriting the whole `json_data` with `update_case`.
 
 Read `references/case-lifecycle.md` for the per-tool contract, the postpone-then-retry idiom, and the handover-vs-terminality rule before writing a queue-driven AOP.
 
