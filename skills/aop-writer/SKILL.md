@@ -64,11 +64,11 @@ A great AOP weaves these patterns into the `# STEPS` section.
 If the Agent is a producer, consumer, or producer+consumer (it has the `case-queue-producer` or `case-queue-consumer` Connection), the AOP must reference the case lifecycle tools by name in the step where they apply:
 
 - `claim_case`, `update_case`, `set_case_fields`, `postpone_case`, `complete_case`, `fail_case` (consumers)
-- `add_cases` (producers)
+- `add_cases`, and `attach_case_file` for a file `add_cases` could not attach (producers)
 - `list_cases` (both, read-only)
 - `request_handover` (when the Agent passes the case to a different Agent — name the target as an `@Agent` mention at the handoff step, not in prose; the mention is what makes the handover work)
 
-A producer cannot change a case after `add_cases` creates it: `update_case`, `set_case_fields` and `attach_case_file` are consumer tools. On a queue with a Case schema, change a few fields with `set_case_fields` rather than rewriting the whole `json_data` with `update_case`.
+A producer cannot change a case's data, labels or status after `add_cases` creates it: `update_case` and `set_case_fields` are consumer tools. A producer's `attach_case_file` attaches only to a case that Run created. On a queue with a Case schema, change a few fields with `set_case_fields` rather than rewriting the whole `json_data` with `update_case`.
 
 Read `references/case-lifecycle.md` for the per-tool contract, the postpone-then-retry idiom, and the handover-vs-terminality rule before writing a queue-driven AOP.
 

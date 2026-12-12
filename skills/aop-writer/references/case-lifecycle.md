@@ -9,9 +9,10 @@ The case lifecycle tools are platform primitives whose **names matter to the run
 Used by Agents with the `case-queue-producer` Connection.
 
 - **`add_cases`** — enqueue one or more cases (1–100 per call). Each case has a `title` (required). On a queue with a Case schema, every case also needs a `json_data` payload that matches the schema, or the whole batch is refused; on a queue without one, free-text `data` is optional, except on a queue that requires structured cases but has no schema yet, which refuses every case until `declare_case_schema` declares one. `labels` and `attachments` (source files from the sandbox) are optional. Always batch when producing multiple cases in one Run; the platform expects up to 100 per call.
+- **`attach_case_file`** — attach a sandbox file to a case this Run created, right after `add_cases`: to retry an attachment `add_cases` could not store, or for a document that only exists once the case does. Prefer `attachments` on `add_cases`, which uploads each file right after creating its case. That is not atomic: a failed upload leaves the case without its file and is counted in `attachment_failure_count`, so the AOP should retry it with `attach_case_file`, after listing the case's files with `read_case_file`: a reported failure can still have stored the file, and a retry would add a second copy. It refuses a case another Run created.
 - **`list_cases`** — read-only search of the queue. Use it as a dedup check before `add_cases` when the producer runs often enough to risk duplicates. See "Reading the queue with `list_cases`" below for the filters.
 
-A producer AOP's terminal step is the `add_cases` call (or a no-op if there is nothing to enqueue this Run). Producers do not call `claim_case` / `complete_case`. A producer cannot change a case after it is created: `update_case`, `set_case_fields` and `attach_case_file` are consumer tools. Put everything the case needs, source files included, into the `add_cases` call.
+A producer AOP ends with the `add_cases` call and any `attach_case_file` retry of a file it could not attach (or with a no-op if there is nothing to enqueue this Run). Producers do not call `claim_case` / `complete_case`. A producer cannot change a case's data, labels or status after it is created: `update_case` and `set_case_fields` are consumer tools. Put everything the case needs, source files included, into the `add_cases` call; `attach_case_file` is only for a file that call could not attach.
 
 ## Consumer tools
 
@@ -124,7 +125,7 @@ The set of `@Agent` mentions in the AOP is the source of truth for the handover 
 - **Updating the case only at the end.** Update as you go — `update_case` and `set_case_fields` writes survive a postpone or handover, so they are how the next Agent gets context.
 - **Replacing the whole `json_data` to change one field.** `update_case` with `json_data` overwrites the payload. Use `set_case_fields` for the fields that changed.
 - **Fetching cases only to count them.** Use `list_cases` with `count_only: true`.
-- **Giving a producer case-editing steps.** A producer has no `update_case`, `set_case_fields` or `attach_case_file`; the case is complete when `add_cases` creates it.
+- **Giving a producer case-editing steps.** A producer has no `update_case` or `set_case_fields`; the case is complete when `add_cases` creates it. Its `attach_case_file` adds a file to a case it just created, and changes nothing else.
 - **Looping inside the AOP** ("for each pending invoice in the queue"). One Run, one case. The platform iterates.
 
 ## See also
