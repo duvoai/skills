@@ -28,7 +28,7 @@ if case is None:
 
 total = sum(line["amount"] for line in case["data"]["lines"])
 
-duvo.update_case(case_id=case["id"], data={"computed_total": total})
+duvo.update_case(case_id=case["id"], data={**case["data"], "computed_total": total})
 duvo.complete_case(case_id=case["id"], reason=f"Reconciled at {total}")
 ```
 
@@ -38,10 +38,80 @@ duvo.complete_case(case_id=case["id"], reason=f"Reconciled at {total}")
   an unbound run it is the next pending case, and None (with `claimed` False)
   when the queue is empty.
 - `duvo.update_case(case_id=..., data={...})` — write to the claimed case.
-  Also takes `title` and label arguments.
+  Also takes `title` and label arguments. `data` or `json_data` _replaces_ the
+  case's whole payload.
+- `duvo.consumer.set_case_fields(case_id=..., set=[{"path": ..., "value": ...}])`
+  — set some fields of a structured (`json_data`) case in one atomic write,
+  leaving the rest as stored. Prefer it to `update_case` whenever the step
+  changes only some fields, so an edit made to another field since the case was
+  read is kept. An edit to a field you set is overwritten unless `expect` checks
+  it. Each `path` is a JSONPath the Case schema declares
+  (`$.total`, `$.lines[0].amount`). Paths must be distinct and must not nest
+  inside each other. An array index must name an existing item; to add or
+  remove items, set the whole array. Optional `expect`, in the same shape,
+  names values the case must still hold, and protects only those; if one
+  differs, nothing is written. Pin an item's id there when you write by array
+  index. The case needs a structured payload already; its first one comes from
+  `update_case`. Handling a refusal is shown below.
 - `duvo.complete_case(case_id=..., reason=...)` — settle as done.
 - `duvo.fail_case(case_id=..., reason=...)` — settle as failed.
 - `duvo.postpone_case(case_id=..., postpone_to=..., reason=...)` — defer it.
+
+Every `set_case_fields` refusal raises `duvo.DuvoToolError` with the same
+`code`: a changed `expect` value and a write that can never succeed (an
+undeclared path, a missing index, an invalid value) look alike. A re-read that
+matches `expect` does not prove the refusal permanent either, since a value can
+change and change back. So retry a bounded number of times, re-reading the case
+before each retry, and settle the case when the write still fails. A permanent
+refusal fails every attempt, so the bound settles it.
+
+Re-read with `list_cases`, never `claim_case`, which claims a released case
+again. `list_cases` has no case-id filter and returns no payload by default, so
+pass these arguments, page with `offset` until a row's `id` matches (a title
+search can match many cases), and only then give up. A payload over 10,000
+characters comes back with `data` None and cannot be re-read this way.
+
+```python
+def reread(case):
+    """The case's current payload; None if it is too large or its title changed."""
+    offset = 0
+    while True:
+        page = duvo.consumer.list_cases(
+            queue_id=QUEUE_ID, title_search=case["title"], limit=100,
+            offset=offset, include_data=True, data_max_length=10000,
+        )
+        for row in page["cases"]:
+            if row["id"] == case["id"]:
+                return row["data"]
+        offset += page["count"]
+        if page["count"] == 0 or offset >= page["total"]:
+            return None
+
+def set_line_amount(case, line_id, amount, attempts=3):
+    """Set one line's amount, finding the line by id; fail the case if it can't."""
+    data, reason = case["data"], "the write kept being refused"
+    for _ in range(attempts):
+        lines = data.get("lines") or []
+        index = next(
+            (i for i, line in enumerate(lines) if line.get("id") == line_id), None
+        )
+        if index is None:
+            reason = f"line {line_id} is no longer on the case"
+            break
+        try:
+            return duvo.consumer.set_case_fields(
+                case_id=case["id"],
+                set=[{"path": f"$.lines[{index}].amount", "value": amount}],
+                expect=[{"path": f"$.lines[{index}].id", "value": line_id}],
+            )
+        except duvo.DuvoToolError as err:
+            reason = str(err)
+            data = reread(case)
+            if data is None:
+                break  # too large to re-read
+    duvo.fail_case(case_id=case["id"], reason=f"Could not set the amount: {reason}")
+    raise SystemExit(0)
+```
 
 Exactly one of complete/fail/postpone settles a case. Settle every case the
 program claims: a claimed case left unsettled blocks the queue.
@@ -65,6 +135,10 @@ duvo.producer.list_labels(queue_id=QUEUE_ID)
 duvo.consumer.attach_case_file(case_id=case["id"], file_path="report.csv")
 duvo.consumer.read_case_file(case_id=case["id"])
 ```
+
+`duvo.producer.attach_case_file` attaches only to a case this run created with
+`add_cases`. To attach a file while adding the case, list it under that case's
+`attachments` as `{"file_path": ...}`.
 
 ## Any other Connection, reached by its name
 
