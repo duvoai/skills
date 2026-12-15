@@ -406,7 +406,8 @@ When an agent needs files staged in advance (e.g. a PDF to summarize,
 a CSV to transform), use a **sandbox**:
 
 ```bash
-# 1. Create a sandbox.
+# 1. Create a sandbox. It belongs to the selected team (--team,
+#    DUVO_TEAM_ID or `duvo team use`); start the run in the same team.
 sandbox=$(duvo sandboxes create --json | jq -r .sandbox_id)
 
 # 2. Upload up to 10 MB per file via the small-file path.

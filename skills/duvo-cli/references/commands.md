@@ -586,7 +586,9 @@ Under a **managed Ask Duvo key** all four commands here are denied — see [Mana
 | `duvo sandboxes prepare-upload-url <sandbox_id> --path <p> [--json]` | Get a presigned upload URL for larger files.     |
 
 Pass the sandbox ID to `duvo runs start --sandbox-id <id>` to make the
-files available to the run.
+files available to the run. `duvo sandboxes create` creates it for the
+selected team (`--team`, `DUVO_TEAM_ID` or `duvo team use`, the same
+resolution as `runs start`), so start the run in that team.
 
 ## Integrations & connections
 

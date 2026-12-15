@@ -51,8 +51,9 @@ api`'s own flags for building a request body; a high-level command's
   commands, it does not resolve `--team` / `DUVO_TEAM_ID` / the profile
   default for you, so spell out whatever the endpoint's own path is.
   **Route shapes vary per resource; there is no rule to infer.** Some
-  collections are team-scoped (`/v2/teams/<team_id>/agents`) and others
-  are flat (`/v2/artifacts`, `/v2/sandboxes`); some by-ID routes are flat
+  collections are team-scoped (`/v2/teams/<team_id>/agents`,
+  `/v2/teams/<team_id>/sandboxes`) and others are flat (`/v2/artifacts`);
+  some by-ID routes are flat
   (`/v2/agents/<id>`) and others stay team-scoped
   (`/v2/teams/<team_id>/invites/<id>`). Take the exact path from
   `GET /v2/documentation/json` — the raw OpenAPI document, since
