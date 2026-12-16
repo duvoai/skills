@@ -564,15 +564,17 @@ individual notifications.
 
 ### Team files (persistent)
 
-| Command                                                                            | Purpose                                                                                                                                  |
-| ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `duvo files list [--json]`                                                         | List team files.                                                                                                                         |
-| `duvo files upload-url --file-name <name> --content-type <mime> [--json]`          | Get a presigned upload URL for a new team file. Response carries `filePath` and `signedUrl`.                                             |
-| `duvo files download-url <path> [--json]`                                          | Get a presigned download URL.                                                                                                            |
-| `duvo files content <path> [--json]`                                               | Print the content of a text file (binary files rejected).                                                                                |
-| `duvo files content-set <path> [--content <text>\|--content-file <path>] [--json]` | Update the content of a text file.                                                                                                       |
-| `duvo files rename --path <path> --new-name <name> [--json]`                       | Rename a team file's filename only (extension is preserved automatically). `--new-name` must not contain path separators or be `.`/`..`. |
-| `duvo files delete <path> [-y] [--json]`                                           | Delete a team file.                                                                                                                      |
+| Command                                                                                                                      | Purpose                                                                                                                                  |
+| ---------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `duvo files list [--search <q>] [--sort-by name\|updated_at] [--sort-order asc\|desc] [--limit <n>] [--offset <n>] [--json]` | List, search, sort, and paginate team files.                                                                                             |
+| `duvo files upload <file> [files...] [--name <name>] [--content-type <mime>] [--json]`                                       | Upload one or more local files to team storage via presigned URL (up to 50 MiB each). Pass `--content-type` for unknown extensions.      |
+| `duvo files download <path> [-o <file-or-dir>]`                                                                              | Download a team file directly to disk (creates directory when `-o` ends with `/`).                                                       |
+| `duvo files upload-url --file-name <name> --content-type <mime> [--json]`                                                    | Get a presigned upload URL for a new team file. Response carries `filePath` and `signedUrl`.                                             |
+| `duvo files download-url <path> [--json]`                                                                                    | Get a presigned download URL.                                                                                                            |
+| `duvo files content <path> [--json]`                                                                                         | Print the content of a text file (binary files rejected).                                                                                |
+| `duvo files content-set <path> [--content <text>\|--content-file <path>] [--json]`                                           | Update the content of a text file.                                                                                                       |
+| `duvo files rename --path <path> --new-name <name> [--json]`                                                                 | Rename a team file's filename only (extension is preserved automatically). `--new-name` must not contain path separators or be `.`/`..`. |
+| `duvo files delete <path> [-y] [--json]`                                                                                     | Delete a team file.                                                                                                                      |
 
 ### Sandboxes (per-run staging)
 
