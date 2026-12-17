@@ -362,7 +362,8 @@ duvo queues schema set "$queue" --file schema.json --message "Add received_at"
 ```
 
 `duvo queues schema guard on <queue-id>` rejects free-text cases on that
-queue from then on; `guard off` allows them again.
+queue from then on; `guard off` allows them again, except on a queue inside
+an automation, where `guard off` is refused.
 
 ### Avoid duplicate cases
 

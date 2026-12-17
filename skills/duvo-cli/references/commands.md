@@ -415,16 +415,16 @@ Under a **managed Ask Duvo key** `revision-integrations connections pin` and `co
 
 ### Case schemas (typed cases)
 
-| Command                                                                                            | Purpose                                                                                                                      |
-| -------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `duvo queues schema get <queue-id> [--json]`                                                       | Show the Case schema the queue validates new cases against.                                                                  |
-| `duvo queues schema create <queue-id> --file <path> --name <name> [--json]`                        | Declare the queue's first Case schema (`-f`/`-n` for short). Fails if the queue already has one.                             |
-| `duvo queues schema set <queue-id> --file <path> --message <text> [--expect <schema-id>] [--json]` | Replace the schema with a new version (`-f`/`-m` for short). `--expect` only replaces if the queue is still on that version. |
-| `duvo queues schema share <from-queue-id> <to-queue-id> [--json]`                                  | Put a second queue on the first queue's schema.                                                                              |
-| `duvo queues schema disable <queue-id> [--json]`                                                   | Stop validating new cases. Cases already written keep their data.                                                            |
-| `duvo queues schema guard on <queue-id> [--json]`                                                  | Require typed cases on the queue.                                                                                            |
-| `duvo queues schema guard off <queue-id> [--json]`                                                 | Allow free-text cases again.                                                                                                 |
-| `duvo queues schema freeze <queue-id> [--json]` / `unfreeze <queue-id> [--json]`                   | Close the schema to change, or open it again.                                                                                |
+| Command                                                                                            | Purpose                                                                                                                           |
+| -------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `duvo queues schema get <queue-id> [--json]`                                                       | Show the Case schema the queue validates new cases against.                                                                       |
+| `duvo queues schema create <queue-id> --file <path> --name <name> [--json]`                        | Declare the queue's first Case schema (`-f`/`-n` for short). Fails if the queue already has one.                                  |
+| `duvo queues schema set <queue-id> --file <path> --message <text> [--expect <schema-id>] [--json]` | Replace the schema with a new version (`-f`/`-m` for short). `--expect` only replaces if the queue is still on that version.      |
+| `duvo queues schema share <from-queue-id> <to-queue-id> [--json]`                                  | Put a second queue on the first queue's schema.                                                                                   |
+| `duvo queues schema disable <queue-id> [--json]`                                                   | Remove the schema. Written cases keep their data. A guarded queue inside an automation then takes no cases until one is declared. |
+| `duvo queues schema guard on <queue-id> [--json]`                                                  | Require typed cases on the queue.                                                                                                 |
+| `duvo queues schema guard off <queue-id> [--json]`                                                 | Allow free-text cases again. Refused for a queue inside an automation.                                                            |
+| `duvo queues schema freeze <queue-id> [--json]` / `unfreeze <queue-id> [--json]`                   | Close the schema to change, or open it again.                                                                                     |
 
 The schema is a subset of JSON Schema 2020-12. The root is
 `"type": "object"`, and every object schema, nested ones included, must set
