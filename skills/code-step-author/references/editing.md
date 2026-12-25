@@ -57,6 +57,13 @@ Read the live revision even when the step has a draft. The save goes to the
 draft and is refused when the draft holds changes your read lacks (step 4), so
 you never overwrite them.
 
+In Ask Duvo, when `duvoChat.getAutomationEditFlow` is available for a
+versioned Automation, use its bound build instead of the draft discovery
+procedure below. Never probe with an update. If the user names a different
+draft, tell them where a save would land and ask before proceeding. Check
+the whole flow before editing as described in the automation editing
+instructions. Still pass the selected revision and expected config hash.
+
 When the user names a particular draft of the step (by its name or revision
 number), first check whether the step's Automation uses revisions: the step
 has an `automation_id` and `getAutomation` shows `has_draft: true` or a
@@ -70,7 +77,7 @@ has an `automation_id` and `getAutomation` shows `has_draft: true` or a
 - **An Automation with revisions:** do not save to the named draft. When the
   Automation draft (the one selected on the page, or the open one) already
   holds a draft of the step, a save goes to that draft whichever draft it
-  addresses, and no tool shows which draft that is before a save. Tell the
+  addresses, and without the edit flow tool you cannot tell which draft that is before a save. Tell the
   user that on this Automation changes go to the step's draft in the
   Automation draft, which may not be the one they named, and ask whether to
   make the change there. Save only on a clear yes, and then edit as for a
