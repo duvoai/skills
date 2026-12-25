@@ -110,7 +110,7 @@ def set_line_amount(case, line_id, amount, attempts=3):
             if data is None:
                 break  # too large to re-read
     duvo.fail_case(case_id=case["id"], reason=f"Could not set the amount: {reason}")
-    raise SystemExit(0)
+    raise SystemExit(0)  # before a fixed next step, exit 1 instead
 ```
 
 Exactly one of complete/fail/postpone settles a case. Settle every case the
@@ -272,6 +272,10 @@ one raises.
 A step with no declared options has a single fixed successor or none, and
 calling `request_handover` on it raises. If the author marked the set
 required, exiting without calling it fails the run.
+
+Before a fixed successor, don't complete or postpone the case: save the result
+with `update_case` and exit. To fail it, call `fail_case`, then exit non-zero.
+After a clean exit the successor still runs and the failure is lost.
 
 ## Errors
 
