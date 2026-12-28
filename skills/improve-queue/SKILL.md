@@ -53,10 +53,10 @@ Fix exactly which Queue the user means before reading anything else. If they nam
 
 Read the structure first, then only as much Run detail as the question needs — in parallel where the tools allow:
 
-- **Topology.** `listQueueAgents` — the producers and consumers, each with `case_trigger_enabled`, `is_handover_target`, and a `problems` array (`multiple_triggers`, `producer_consumer_mix`). One call surfaces most structural problems with no Run sample.
+- **Topology.** `listQueueAgents` — the producers and consumers, each with `case_trigger_enabled`, `is_handover_target`, and a `problems` array where `multiple_triggers` blocks dispatch. `producer_consumer_mix` is valid, for example for retries. Check the exit condition before recommending changes.
 - **Backlog and state.** `getQueue`, and `listCases` filtered by status (`pending`, `needs_input`, `postponed`, `claimed`, `failed`) sorted oldest-first — a deep, ageing backlog is the direct evidence a Queue is backing up.
 - **The Agents at the seam.** For the producer and the consumer, take a small peek at recent Runs to read the `build_id` each ran, then `getRevision(build_id)` for **both** AOPs. Many workflow problems live between the producer's output and what the consumer expects — read them together.
-- **Triggers and concurrency** (`listAgentCaseTriggers` per Agent) — how the consumer is triggered, and whether multiple triggers or a producer/consumer mix is reported.
+- **Triggers and concurrency** (`listAgentCaseTriggers` per Agent) — how the consumer is triggered, and whether multiple triggers block dispatch.
 - **Runs flowing through.** `listRuns` filtered to the Queue (`case_queue_id`), and `listCaseRuns` on a stuck case when you need to confirm it's bouncing rather than closing.
 
 Then say back what you found in a few lines — who produces, who consumes, how deep the backlog is, and how the consumer is triggered. Sharing this map first lets the user correct a wrong assumption early.
@@ -88,7 +88,7 @@ Once the range is confirmed, the analysis is `workflow-debugger`'s job, in its p
 Turn the findings into a short, prioritised set of concrete changes. Each is **one change to one artifact, with the evidence behind it**:
 
 - An AOP change at the seam: name the Agent (producer or consumer) and the step, and **quote the exact line** to change, with the count or backlog signal that motivates it.
-- A structural change: split a trigger, separate a producer/consumer mix, tune the consumer's concurrency, move per-case triggers to a schedule, add a missing terminal action so cases close.
+- A structural change: split a trigger, fix a missing retry exit condition, tune the consumer's concurrency, move per-case triggers to a schedule, add a missing terminal action so cases close.
 
 Present them. Don't apply anything yet.
 
